@@ -59,6 +59,9 @@ def create_arg_parser() -> argparse.ArgumentParser:
     api_group.add_argument(
         "--whisper_runpod_id", help="RunPod endpoint ID for Whisper transcription. Can also use WHISPER_RUNPOD_ID env var."
     )
+    api_group.add_argument(
+        "--whisper_local", action="store_true", help="Use local Whisper instead of RunPod Whisper API"
+    )
 
     # Output options
     output_group = parser.add_argument_group("Output Options")
@@ -142,6 +145,7 @@ def create_configs(args: argparse.Namespace, env_config: Dict[str, str]) -> tupl
         audioshake_api_token=args.audioshake_api_token or env_config.get("audioshake_api_token"),
         runpod_api_key=args.runpod_api_key or env_config.get("runpod_api_key"),
         whisper_runpod_id=args.whisper_runpod_id or env_config.get("whisper_runpod_id"),
+        whisper_local=getattr(args, 'whisper_local', False),
     )
 
     lyrics_config = LyricsConfig(
@@ -152,7 +156,7 @@ def create_configs(args: argparse.Namespace, env_config: Dict[str, str]) -> tupl
     )
 
     output_config = OutputConfig(
-        output_styles_json=str(args.output_styles_json),
+        output_styles_json=str(args.output_styles_json) if args.output_styles_json else None,
         output_dir=str(args.output_dir) if args.output_dir else os.getcwd(),
         cache_dir=str(args.cache_dir),
         video_resolution=args.video_resolution,

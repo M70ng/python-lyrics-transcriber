@@ -9,6 +9,7 @@ import time
 from typing import Optional, Dict, Any, Protocol, Union
 from pathlib import Path
 from pydub import AudioSegment
+import whisper
 from lyrics_transcriber.types import TranscriptionData, LyricsSegment, Word
 from lyrics_transcriber.transcribers.base_transcriber import BaseTranscriber, TranscriptionError
 from lyrics_transcriber.utils.word_utils import WordUtils
@@ -328,3 +329,90 @@ class WhisperTranscriber(BaseTranscriber):
             raise TranscriptionError("Response missing required 'segments' field")
         if "transcription" not in raw_data:
             raise TranscriptionError("Response missing required 'transcription' field")
+
+
+class LocalWhisperTranscriber(BaseTranscriber):
+    """Transcription service using local Whisper model."""
+
+    def __init__(
+        self,
+        cache_dir: Union[str, Path],
+        config: Optional[WhisperConfig] = None,
+        logger: Optional[Any] = None,
+        model_name: str = "medium",
+    ):
+        """Initialize local Whisper transcriber."""
+        super().__init__(cache_dir=cache_dir, logger=logger)
+        self.config = config or WhisperConfig()
+        self.model_name = model_name
+        self.model = None
+
+    def get_name(self) -> str:
+        return "LocalWhisper"
+
+    def _load_model(self):
+        """Load the Whisper model."""
+        if self.model is None:
+            self.logger.info(f"Loading Whisper model: {self.model_name}")
+            self.model = whisper.load_model(self.model_name)
+            self.logger.info("Whisper model loaded successfully")
+
+    def _perform_transcription(self, audio_filepath: str) -> Dict[str, Any]:
+        """Actually perform the whisper transcription using local Whisper."""
+        self.logger.info(f"Starting local transcription for {audio_filepath}")
+
+        # Load model if not already loaded
+        self._load_model()
+
+        # Transcribe with word-level timestamps
+        self.logger.info("Transcribing audio with word-level timestamps...")
+        result = self.model.transcribe(
+            audio_filepath,
+            word_timestamps=True,
+            verbose=False
+        )
+
+        # Return raw result for caching
+        return result
+
+    def _convert_result_format(self, raw_data: Dict[str, Any]) -> TranscriptionData:
+        """Convert Whisper local response to standard format."""
+        all_words = []
+        segments = []
+
+        # Process segments with word timestamps
+        for seg in raw_data.get("segments", []):
+            segment_words = []
+            
+            # Process words in this segment
+            for word_info in seg.get("words", []):
+                word = Word(
+                    id=WordUtils.generate_id(),
+                    text=word_info["word"].strip(),
+                    start_time=word_info["start"],
+                    end_time=word_info["end"],
+                    confidence=word_info.get("probability"),
+                )
+                segment_words.append(word)
+                all_words.append(word)
+
+            # Create segment
+            segment = LyricsSegment(
+                id=WordUtils.generate_id(),
+                text=seg["text"].strip(),
+                words=segment_words,
+                start_time=seg["start"],
+                end_time=seg["end"],
+            )
+            segments.append(segment)
+
+        return TranscriptionData(
+            segments=segments,
+            words=all_words,
+            text=raw_data.get("text", ""),
+            source=self.get_name(),
+            metadata={
+                "language": raw_data.get("language", "en"),
+                "model": self.model_name,
+            },
+        )

@@ -49,6 +49,8 @@ toml = ">=0.10.0"
 ffmpeg-python = ">=0.2.0"
 attrs = ">=23.0.0"
 cattrs = ">=23.0.0"
+requests = "^2.32.4"
+openai-whisper = "^20250625"
 
 [tool.poetry.group.dev.dependencies]
 black = ">=23"

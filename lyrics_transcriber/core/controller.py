@@ -6,7 +6,7 @@ from typing import Dict, Optional, List
 from lyrics_transcriber.types import LyricsData, TranscriptionResult, CorrectionResult
 from lyrics_transcriber.transcribers.base_transcriber import BaseTranscriber
 from lyrics_transcriber.transcribers.audioshake import AudioShakeTranscriber, AudioShakeConfig
-from lyrics_transcriber.transcribers.whisper import WhisperTranscriber, WhisperConfig
+from lyrics_transcriber.transcribers.whisper import WhisperTranscriber, WhisperConfig, LocalWhisperTranscriber
 from lyrics_transcriber.lyrics.base_lyrics_provider import BaseLyricsProvider, LyricsProviderConfig
 from lyrics_transcriber.lyrics.genius import GeniusProvider
 from lyrics_transcriber.lyrics.spotify import SpotifyProvider
@@ -185,8 +185,19 @@ class LyricsTranscriber:
         else:
             self.logger.debug("Skipping AudioShake transcriber - no API token provided")
 
-        if self.transcriber_config.runpod_api_key and self.transcriber_config.whisper_runpod_id:
-            self.logger.debug("Initializing Whisper transcriber")
+        # Check if local Whisper should be used
+        if self.transcriber_config.whisper_local:
+            self.logger.debug("Initializing Local Whisper transcriber")
+            transcribers["whisper"] = {
+                "instance": LocalWhisperTranscriber(
+                    cache_dir=self.output_config.cache_dir,
+                    config=WhisperConfig(),
+                    logger=self.logger,
+                ),
+                "priority": 2,  # Local Whisper has lower priority than AudioShake
+            }
+        elif self.transcriber_config.runpod_api_key and self.transcriber_config.whisper_runpod_id:
+            self.logger.debug("Initializing RunPod Whisper transcriber")
             transcribers["whisper"] = {
                 "instance": WhisperTranscriber(
                     cache_dir=self.output_config.cache_dir,
@@ -198,7 +209,7 @@ class LyricsTranscriber:
                 "priority": 2,  # Whisper has lower priority
             }
         else:
-            self.logger.debug("Skipping Whisper transcriber - missing runpod_api_key or whisper_runpod_id")
+            self.logger.debug("Skipping Whisper transcriber - missing runpod_api_key or whisper_runpod_id, and whisper_local not enabled")
 
         return transcribers
 

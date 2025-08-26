@@ -10,6 +10,7 @@ class TranscriberConfig:
     audioshake_api_token: Optional[str] = None
     runpod_api_key: Optional[str] = None
     whisper_runpod_id: Optional[str] = None
+    whisper_local: bool = False
 
 
 @dataclass
@@ -25,7 +26,7 @@ class LyricsConfig:
 class OutputConfig:
     """Configuration for output generation."""
 
-    output_styles_json: str
+    output_styles_json: Optional[str] = None
     default_max_line_length: int = 36
     styles: Dict[str, Any] = field(default_factory=dict)
     output_dir: Optional[str] = os.getcwd()
